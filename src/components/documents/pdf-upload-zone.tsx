@@ -130,7 +130,7 @@ export function PdfUploadZone({ onUploadComplete }: PdfUploadZoneProps) {
               {t('knowledge.uploadPlaceholder')}
             </p>
             <p className="text-xs text-neutral-500 mt-1">
-              Rate confirmation PDF · up to 4 MB
+              Rate confirmation PDF · up to 4 MB · 10 uploads/hr
             </p>
           </>
         )}
