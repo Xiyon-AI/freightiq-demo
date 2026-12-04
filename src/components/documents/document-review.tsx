@@ -38,7 +38,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { LoadDocumentT } from "@/lib/schema";
-import type { ValidationIssue } from "@/lib/validate";
+import { validateStopDates, type ValidationIssue } from "@/lib/validate";
 
 const PdfPreview = dynamic(() => import("./pdf-preview").then((module) => module.PdfPreview), {
   ssr: false,
@@ -292,6 +292,25 @@ export function DocumentReview({ document, onClose }: { document: ReviewDocument
   // Rule checks and severity calculations
   const failedCount = issues.filter((issue) => issue.severity === "error").length;
   const warningCount = issues.filter((issue) => issue.severity === "warning").length;
+  const hasTotalsError = issues.some((issue) => issue.severity === "error" && getValidationGroup(issue) === "totals");
+
+  const updateStopDate = (stopIndex: number, date: string) => {
+    if (!fields) return;
+    const updated = {
+      ...fields,
+      stops: fields.stops.map((stop, index) => index === stopIndex ? { ...stop, date: date || null } : stop),
+    };
+    setFields(updated);
+    const newDateIssues = validateStopDates(updated);
+    setIssues((existing) => [
+      ...existing.filter((issue) => !(
+        issue.field.startsWith("stops.") && issue.field.endsWith(".date") &&
+        (issue.message === "Date must be a valid calendar date in YYYY-MM-DD format." ||
+          issue.message === "Delivery date cannot be before the pickup date.")
+      )),
+      ...newDateIssues,
+    ]);
+  };
 
   // Passed checks count (only error or warning fails a rule; info does not)
   const passedChecks = fields
@@ -322,7 +341,7 @@ export function DocumentReview({ document, onClose }: { document: ReviewDocument
   let timelineAlert = false;
 
   if (primaryError) {
-    timelineTitle = "Totals mismatch error";
+    timelineTitle = getValidationGroup(primaryError) === "totals" ? "Totals mismatch error" : "Validation error";
     timelineDetail = primaryError.message;
     TimelineIcon = TriangleAlert;
     timelineAlert = true;
@@ -469,10 +488,17 @@ export function DocumentReview({ document, onClose }: { document: ReviewDocument
                     {[stop.address, stop.city, stop.state].filter(Boolean).join(", ") || "No street address"}
                   </p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-                    <span className="flex items-center gap-1">
+                    <label className="flex items-center gap-1">
                       <Calendar className="h-3 w-3" />
-                      Date: <strong className="text-foreground">{stop.date || "—"}</strong>
-                    </span>
+                      <span>Date:</span>
+                      <input
+                        type="date"
+                        aria-label={`${isPickup ? "Pickup" : "Delivery"} stop ${i + 1} date`}
+                        value={stop.date ?? ""}
+                        onChange={(event) => updateStopDate(i, event.target.value)}
+                        className="rounded border border-border bg-background px-1.5 py-0.5 font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      />
+                    </label>
                     {stop.window_start && (
                       <span className="flex items-center gap-1">
                         <Clock className="h-3 w-3" />
@@ -480,6 +506,11 @@ export function DocumentReview({ document, onClose }: { document: ReviewDocument
                       </span>
                     )}
                   </div>
+                  {issues.filter((issue) => issue.field === `stops.${i}.date`).map((issue, issueIndex) => (
+                    <p key={`${issue.field}-${issueIndex}`} role="alert" className="mt-1 text-[11px] font-medium text-rose-700 dark:text-rose-400">
+                      {issue.message}
+                    </p>
+                  ))}
                 </div>
               );
             })}
@@ -964,14 +995,16 @@ export function DocumentReview({ document, onClose }: { document: ReviewDocument
                 {fields && failedCount > 0 && (
                   <p className="text-[11px] font-medium text-rose-700 dark:text-rose-400 flex items-center gap-1.5 pt-1">
                     <CircleAlert className="h-3.5 w-3.5 shrink-0 text-rose-600" />
-                    <span>Resolve or confirm the totals check to send</span>
-                    <button
-                      type="button"
-                      onClick={() => setReviewingFix(true)}
-                      className="ml-1 text-primary underline underline-offset-2 hover:text-primary/80 font-semibold cursor-pointer"
-                    >
-                      Review fix
-                    </button>
+                    <span>{hasTotalsError ? "Resolve or confirm the totals check to send" : "Resolve the highlighted fields to send"}</span>
+                    {hasTotalsError && (
+                      <button
+                        type="button"
+                        onClick={() => setReviewingFix(true)}
+                        className="ml-1 text-primary underline underline-offset-2 hover:text-primary/80 font-semibold cursor-pointer"
+                      >
+                        Review totals fix
+                      </button>
+                    )}
                   </p>
                 )}
               </div>

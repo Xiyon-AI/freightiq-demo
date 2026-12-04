@@ -21,6 +21,41 @@ function parseIsoDate(value: string): number | null {
   return parsed.getTime()
 }
 
+export function validateStopDates(document: LoadDocumentT): ValidationIssue[] {
+  const issues: ValidationIssue[] = []
+  const add = (field: string, message: string) => issues.push({ field, severity: 'error', message })
+  const parsedStopDates = new Map<number, number>()
+  const pickupIndexes: number[] = []
+  const deliveryIndexes: number[] = []
+
+  document.stops.forEach((stop, index) => {
+    if (stop.type === 'pickup') pickupIndexes.push(index)
+    if (stop.type === 'delivery') deliveryIndexes.push(index)
+    if (stop.date === null) return
+
+    const timestamp = parseIsoDate(stop.date)
+    if (timestamp === null) {
+      add(`stops.${index}.date`, 'Date must be a valid calendar date in YYYY-MM-DD format.')
+    } else {
+      parsedStopDates.set(index, timestamp)
+    }
+  })
+
+  const firstPickupDate = pickupIndexes
+    .map((index) => parsedStopDates.get(index))
+    .find((date): date is number => date !== undefined)
+  if (firstPickupDate !== undefined) {
+    deliveryIndexes.forEach((index) => {
+      const deliveryDate = parsedStopDates.get(index)
+      if (deliveryDate !== undefined && deliveryDate < firstPickupDate) {
+        add(`stops.${index}.date`, 'Delivery date cannot be before the pickup date.')
+      }
+    })
+  }
+
+  return issues
+}
+
 export function validate(document: LoadDocumentT, seenLoadNumbers: ReadonlySet<string> = new Set()): ValidationIssue[] {
   const issues: ValidationIssue[] = []
   const add = (field: string, severity: ValidationIssue['severity'], message: string) => {
@@ -57,33 +92,12 @@ export function validate(document: LoadDocumentT, seenLoadNumbers: ReadonlySet<s
     add('carrier_dot', 'warning', 'Carrier DOT number must contain 1 to 8 digits.')
   }
 
-  const parsedStopDates = new Map<number, number>()
+  issues.push(...validateStopDates(document))
   document.stops.forEach((stop, index) => {
-    if (stop.date !== null) {
-      const timestamp = parseIsoDate(stop.date)
-      if (timestamp === null) {
-        add(`stops.${index}.date`, 'error', 'Date must be a valid calendar date in YYYY-MM-DD format.')
-      } else {
-        parsedStopDates.set(index, timestamp)
-      }
-    }
-
     if (stop.state && !US_STATE_CODES.has(stop.state.toUpperCase())) {
       add(`stops.${index}.state`, 'warning', 'State code must be a valid two-letter US state abbreviation.')
     }
   })
-
-  const firstPickupDate = pickups
-    .map(({ index }) => parsedStopDates.get(index))
-    .find((date): date is number => date !== undefined)
-  if (firstPickupDate !== undefined) {
-    deliveries.forEach(({ index }) => {
-      const deliveryDate = parsedStopDates.get(index)
-      if (deliveryDate !== undefined && deliveryDate < firstPickupDate) {
-        add(`stops.${index}.date`, 'error', 'Delivery date cannot be before the pickup date.')
-      }
-    })
-  }
 
   if (document.total_rate !== null) {
     if (document.total_rate < 50 || document.total_rate > 50_000) {
