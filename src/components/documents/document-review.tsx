@@ -854,7 +854,7 @@ export function DocumentReview({ document, onClose }: { document: ReviewDocument
 
         {/* Footer with all 8 Rule Results, explained TMS button, and Xiyon AI CTA */}
         <footer className="mt-4 border-t border-border bg-card py-4">
-          <div className="mx-auto grid max-w-screen-2xl items-center gap-4 xl:grid-cols-[380px_minmax(180px,1fr)_auto]">
+          <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-3">
             {/* Rule results showing all 8 rules without contradiction */}
             <div className="flex flex-col justify-center rounded-lg border border-border bg-muted/40 px-3.5 py-2.5">
               <div className="mb-2 flex items-center justify-between">
@@ -874,7 +874,7 @@ export function DocumentReview({ document, onClose }: { document: ReviewDocument
                 )}
               </div>
               {fields ? (
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] sm:grid-cols-4">
                   {ALL_RULES.map(({ group, label }) => {
                     const ruleIssues = issues.filter((i) => getValidationGroup(i) === group);
                     const hasError = ruleIssues.some((i) => i.severity === "error");
@@ -919,60 +919,62 @@ export function DocumentReview({ document, onClose }: { document: ReviewDocument
               )}
             </div>
 
-            <label className="min-w-0">
-              <Textarea
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-                placeholder="Add a broker note (optional)"
-                className="min-h-11 resize-none"
-              />
-            </label>
+            <div className="grid min-w-0 gap-3 xl:grid-cols-[minmax(220px,0.65fr)_minmax(0,1.35fr)]">
+              <label className="min-w-0">
+                <Textarea
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  placeholder="Add a broker note (optional)"
+                  className="min-h-11 resize-none"
+                />
+              </label>
 
-            {/* Actions: Send to Mock TMS with explanation and Review fix trigger */}
-            <div className="flex flex-col gap-1 items-start xl:items-end">
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  className="h-11 cursor-pointer font-medium"
-                  variant={failedCount > 0 ? "default" : "outline"}
-                  onClick={() => {
-                    setSentToReview(true);
-                    setMessage("Added to the broker review queue.");
-                  }}
-                >
-                  <Send className="mr-2 h-4 w-4" />
-                  Send to Review
-                </Button>
-                <Button className="h-11 cursor-pointer font-medium" variant="outline" disabled={!fields} onClick={exportCsv}>
-                  <Download className="mr-2 h-4 w-4" />
-                  Export CSV
-                </Button>
-                <Button
-                  className={`h-11 font-medium transition-all ${
-                    failedCount > 0 ? "cursor-not-allowed opacity-50" : "cursor-pointer"
-                  }`}
-                  variant={failedCount > 0 ? "outline" : "default"}
-                  disabled={!fields || failedCount > 0}
-                  onClick={() => setMessage("Mock TMS accepted the rate confirmation.")}
-                >
-                  <Truck className="mr-2 h-4 w-4" />
-                  Send to Mock TMS
-                </Button>
-              </div>
-
-              {/* Clear explanation of disabled button */}
-              {fields && failedCount > 0 && (
-                <p className="text-[11px] font-medium text-rose-700 dark:text-rose-400 flex items-center gap-1.5 pt-1">
-                  <CircleAlert className="h-3.5 w-3.5 shrink-0 text-rose-600" />
-                  <span>Resolve or confirm the totals check to send</span>
-                  <button
-                    type="button"
-                    onClick={() => setReviewingFix(true)}
-                    className="ml-1 text-primary underline underline-offset-2 hover:text-primary/80 font-semibold cursor-pointer"
+              {/* Actions: Send to Mock TMS with explanation and Review fix trigger */}
+              <div className="flex min-w-0 flex-col gap-1 items-start">
+                <div className="flex min-w-0 flex-nowrap items-center gap-1.5">
+                  <Button
+                    className="h-11 shrink-0 cursor-pointer whitespace-nowrap px-2 text-sm font-medium"
+                    variant={failedCount > 0 ? "default" : "outline"}
+                    onClick={() => {
+                      setSentToReview(true);
+                      setMessage("Added to the broker review queue.");
+                    }}
                   >
-                    Review fix
-                  </button>
-                </p>
-              )}
+                    <Send className="mr-1.5 h-4 w-4" />
+                    Send to Review
+                  </Button>
+                  <Button className="h-11 shrink-0 cursor-pointer whitespace-nowrap px-2 text-sm font-medium" variant="outline" disabled={!fields} onClick={exportCsv}>
+                    <Download className="mr-1.5 h-4 w-4" />
+                    Export CSV
+                  </Button>
+                  <Button
+                    className={`h-11 shrink-0 whitespace-nowrap px-2 text-sm font-medium transition-all ${
+                      failedCount > 0 ? "cursor-not-allowed opacity-50" : "cursor-pointer"
+                    }`}
+                    variant={failedCount > 0 ? "outline" : "default"}
+                    disabled={!fields || failedCount > 0}
+                    onClick={() => setMessage("Mock TMS accepted the rate confirmation.")}
+                  >
+                    <Truck className="mr-1.5 h-4 w-4" />
+                    Send to Mock TMS
+                  </Button>
+                </div>
+
+                {/* Clear explanation of disabled button */}
+                {fields && failedCount > 0 && (
+                  <p className="text-[11px] font-medium text-rose-700 dark:text-rose-400 flex items-center gap-1.5 pt-1">
+                    <CircleAlert className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+                    <span>Resolve or confirm the totals check to send</span>
+                    <button
+                      type="button"
+                      onClick={() => setReviewingFix(true)}
+                      className="ml-1 text-primary underline underline-offset-2 hover:text-primary/80 font-semibold cursor-pointer"
+                    >
+                      Review fix
+                    </button>
+                  </p>
+                )}
+              </div>
             </div>
           </div>
 
